@@ -4405,12 +4405,12 @@
             if (!code) { inp?.classList.add('err'); if (st) { st.textContent = i18n.cur === 'ar' ? 'أدخل كود الوصول.' : 'Please enter your access code.'; st.className = 'm-status e'; } return; }
             if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${i18n.cur === 'ar' ? 'جاري التحقق…' : 'Checking…'}`; }
             try {
-                const { data, error } = await db.from('users').select('id,access_code,remaining_generations,active').eq('access_code', code).maybeSingle();
+                const { data: rows, error } = await db.rpc('viaa_login', { p_code: code }); const data = Array.isArray(rows) ? rows[0] : rows;
                 if (error) throw new Error(i18n.cur === 'ar' ? 'خطأ في الاتصال.' : 'Connection error.');
                 if (!data) { inp?.classList.add('err'); if (st) { st.textContent = i18n.cur === 'ar' ? 'الكود غير موجود.' : 'Code not found.'; st.className = 'm-status e'; } return; }
                 if (!data.active) { if (st) { st.textContent = i18n.cur === 'ar' ? 'هذا الكود غير نشط.' : 'This code is inactive.'; st.className = 'm-status e'; } return; }
                 if (data.remaining_generations <= 0) { if (st) { st.textContent = i18n.cur === 'ar' ? 'لا توجد صفحات متبقية.' : 'No generations remaining.'; st.className = 'm-status e'; } return; }
-                try { localStorage.setItem('lgUser', JSON.stringify({ id: data.id, access_code: data.access_code, remaining_generations: data.remaining_generations, active: data.active })); } catch (_) { }
+                try { localStorage.setItem('lgUser', JSON.stringify({ id: data.id, access_code: code, remaining_generations: data.remaining_generations, active: data.active })); } catch (_) { }
                 if (st) { st.textContent = i18n.cur === 'ar' ? '✓ تم! جاري التوجيه…' : '✓ Access granted! Redirecting…'; st.className = 'm-status s'; }
                 setTimeout(() => window.location.assign('app.html'), 700);
             } catch (e) { if (st) { st.textContent = e.message; st.className = 'm-status e'; } }

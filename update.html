@@ -1053,10 +1053,10 @@
             const code = document.getElementById('authCode')?.value.trim(); if (!code) { setAuthSt('Please enter your access code.', 'e'); return; }
             document.getElementById('authBtn').disabled = true; document.getElementById('authBtn').innerHTML = '<span class="spin"></span>Checking…'; setAuthSt('', '');
             try {
-                const { data, error } = await db.from('users').select('id,access_code,active').eq('access_code', code).maybeSingle();
+                const { data: rows, error } = await db.rpc('viaa_login', { p_code: code }); const data = Array.isArray(rows) ? rows[0] : rows;
                 if (error || !data) { setAuthSt('Code not found. Please try again.', 'e'); }
                 else if (!data.active) { setAuthSt('This code has been deactivated.', 'e'); }
-                else { user = { id: data.id, access_code: data.access_code }; try { localStorage.setItem('lgUser', JSON.stringify(user)); } catch (_) { } await loadPages(); showView('pages'); document.getElementById('backBtn').style.display = 'block'; }
+                else { user = { id: data.id, access_code: code }; try { localStorage.setItem('lgUser', JSON.stringify(user)); } catch (_) { } await loadPages(); showView('pages'); document.getElementById('backBtn').style.display = 'block'; }
             } catch (e) { setAuthSt('Connection error. Please try again.', 'e'); }
             const btn = document.getElementById('authBtn'); if (btn) { btn.disabled = false; btn.textContent = 'Continue ❤'; }
         }

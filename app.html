@@ -3756,11 +3756,11 @@
                     xhr.send(blob);
                 });
                 const trailerUrl = `${SURL}/storage/v1/object/public/trailers/${path}`;
-                const { error: updErr } = await db.from('pages').update({ trailer_url: trailerUrl, trailer_status: 'ready' }).eq('id', pageId);
+                const { error: updErr } = await db.rpc('viaa_page_trailer', { p_code: user.access_code, p_id: pageId, p_url: trailerUrl, p_status: 'ready' });
                 if (updErr) throw updErr;
             } catch (err) {
                 console.error('[VIAA] free trailer generation failed:', err);
-                try { await db.from('pages').update({ trailer_status: 'failed' }).eq('id', pageId); } catch (e2) { console.error('[VIAA] failed to write trailer_status=failed:', e2); }
+                try { await db.rpc('viaa_page_trailer', { p_code: user.access_code, p_id: pageId, p_url: null, p_status: 'failed' }); } catch (e2) { console.error('[VIAA] failed to write trailer_status=failed:', e2); }
                 // Never throw: a failed trailer must not block the page itself from being created.
             }
         }
@@ -3772,7 +3772,7 @@
             buildSummary(); const boyName = document.getElementById('boyName')?.value.trim(); const girlName = document.getElementById('girlName')?.value.trim(); const message = document.getElementById('msgInput')?.value.trim(); const startDate = document.getElementById('startDate')?.value || null; const secretDate = document.getElementById('hasSecretDate')?.checked ? document.getElementById('secretDateInput')?.value || null : null; const secretCode = document.getElementById('hasSecretCode')?.checked ? document.getElementById('secretCodeInput')?.value.trim() || null : null; const tlEnabled = document.getElementById('hasTimeline')?.checked; const timelineData = tlEnabled && milestones.filter(m => m.title).length ? milestones.filter(m => m.title).map(m => ({ date: m.date || '', title: m.title || '', desc: m.desc || '' })) : null;
             startGenOverlay(); setGenStep(0, 5);
             try {
-                const { data: fresh, error: uErr } = await db.from('users').select('remaining_generations,active').eq('id', user.id).single();
+                const { data: freshRows, error: uErr } = await db.rpc('viaa_login', { p_code: user.access_code }); const fresh = Array.isArray(freshRows) ? freshRows[0] : freshRows;
                 if (uErr || !fresh) throw new Error(lang === 'ar' ? 'تعذّر التحقق من الحساب.' : 'Could not verify account.');
                 if (!fresh.active) throw new Error(lang === 'ar' ? 'حسابك غير نشط.' : 'Account is not active.');
                 if (fresh.remaining_generations <= 0) throw new Error(lang === 'ar' ? 'لا توجد صفحات متبقية.' : 'No page generations remaining.');
@@ -3789,17 +3789,16 @@
                 setGenStep(4, 72);
                 const audioUrl = results.find(r => r.type === 'audio')?.url || null; const mediaUrls = results.filter(r => r.type === 'media').map(r => r.url);
                 const pageObj = { owner_code: user.access_code, boy_name: boyName, girl_name: girlName, message, start_date: startDate, music_url: audioUrl, user_id: user.id, edition: currentEdition, theme: selectedTheme !== 'classic' ? selectedTheme : null, message_style: selectedMsgStyle !== 'typewriter' ? selectedMsgStyle : null, secret_date: secretDate, secret_code: secretCode, audio_type: audioFileToUpload ? audioType : null, timeline: timelineData, gift_mode: giftMode || null, surprise_mode: surpriseMode || null, discover_mode: discoverMode || null, trailer_type: trailerType !== 'none' ? trailerType : null, trailer_status: trailerType === 'free' ? 'pending' : 'none' };
-                let res = await db.from('pages').insert(pageObj).select('id').single();
-                if (res.error?.code === '42703') { const { timeline, gift_mode, surprise_mode, discover_mode, trailer_type, trailer_status, ...base } = pageObj; res = await db.from('pages').insert(base).select('id').single(); }
-                if (res.error) throw res.error;
-                const pageId = res.data.id;
+                const ins = await db.rpc('viaa_page_insert', { p_code: user.access_code, p: pageObj });
+                if (ins.error) throw ins.error;
+                const pageId = ins.data;
                 if (mediaUrls.length > 0) { const { error: phErr } = await db.from('photos').insert(mediaUrls.map(url => ({ page_id: pageId, photo_url: url }))); if (phErr) throw phErr; }
                 if (trailerType === 'free') {
                     setGenStep(5, 88);
                     await generateAndUploadFreeTrailer(pageId, { boyName, girlName, message, startDate, theme: selectedTheme, edition: currentEdition, photoUrls: mediaUrls, musicUrl: audioUrl });
                 }
                 setGenStep(5, 92);
-                await db.from('users').update({ remaining_generations: fresh.remaining_generations - 1 }).eq('id', user.id);
+                await db.rpc('viaa_use_generation', { p_code: user.access_code });
                 try { localStorage.setItem(`viaa_owner_${pageId}`, user.access_code); } catch (_) { }
                 clearDraft(); setGenStep(5, 100);
                 const pageFile = currentEdition === 'friendship' ? 'friendship.html' : 'love.html';
