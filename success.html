@@ -428,7 +428,7 @@
                     icon.style.display = 'none';
                     spinner.style.display = 'block';
                     title.textContent = 'Waiting for confirmation…';
-                    sub.innerHTML = 'We notify our team instantly — this usually takes a few minutes<span class="dots"><span></span><span></span><span></span></span>';
+                    sub.innerHTML = 'We notify our team instantly — this usually takes a few hours<span class="dots"><span></span><span></span><span></span></span>';
                     if (attempts < maxAttempts) setTimeout(poll, 3000);
                     else { title.textContent = 'Still pending'; sub.textContent = 'Please check back later or contact support.'; }
                 } catch (err) {
